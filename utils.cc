@@ -3,6 +3,8 @@
  */
 #include "utils.h"
 
+#include <cstddef>
+#include <cstdio>
 #include <cstring>
 
 Arena*
@@ -56,6 +58,7 @@ arena_allocate (Arena* arena, size_t size, size_t alignment)
      */
     if (arena->offset + padding + size > arena->capacity)
     {
+        printf ("arena_size\n");
         return NULL;
     }
 
@@ -155,6 +158,25 @@ string_create (Arena* arena, const char* text)
     {
         return NULL;
     }
+
+    return string;
+}
+
+const String*
+string_create (Arena* arena, const char text)
+{
+    if (arena == NULL)
+    {
+        return NULL;
+    }
+
+    String* string = string_create_empty (arena, 1);
+    if (string == NULL)
+    {
+        return NULL;
+    }
+
+    string->text[0] = text;
 
     return string;
 }
@@ -506,6 +528,72 @@ string_to_int (int* val, const String* string)
     return true;
 }
 
+const String*
+string_remove_char (Arena* arena, const String* string, const char char_to_remove)
+{
+    if (arena == NULL)
+    {
+        return NULL;
+    }
+
+    if (string == NULL)
+    {
+        return NULL;
+    }
+
+    size_t num_chars = 0;
+    for (size_t i = 0; i < string->size; i++)
+    {
+        char current_char;
+        if (not string_get (&current_char, string, i))
+        {
+            return NULL;
+        }
+
+        if (current_char == char_to_remove)
+        {
+            num_chars++;
+        }
+    }
+
+    if (num_chars > string->size)
+    {
+        return NULL;
+    }
+
+    size_t new_string_size = string->size - num_chars;
+
+    String* new_string = string_create_empty (arena, new_string_size);
+    if (new_string == NULL)
+    {
+        return NULL;
+    }
+
+    new_string->size = 0;
+    for (size_t i = 0; i < string->size; i++)
+    {
+        char current_char;
+        if (not string_get (&current_char, string, i))
+        {
+            return NULL;
+        }
+        if (current_char == char_to_remove)
+        {
+            continue;
+        }
+
+        new_string->text[new_string->size] = current_char;
+        new_string->size++;
+    }
+
+    if (new_string->size != new_string_size)
+    {
+        return NULL;
+    }
+
+    return new_string;
+}
+
 Array*
 array_create (Arena* arena, size_t size, size_t item_size, size_t item_alignment)
 {
@@ -681,6 +769,44 @@ list_set (List* list, int index, void* item)
     return array_set (list->array, index, item);
 }
 
+void*
+list_pop (List* list)
+{
+    if (list == NULL)
+    {
+        return NULL;
+    }
+
+    if (list->size == 0)
+    {
+        return NULL;
+    }
+
+    void* item_ptr = list_get (list, list->size - 1);
+
+    if (item_ptr == NULL)
+    {
+        return NULL;
+    }
+
+    list->size = list->size - 1;
+
+    return item_ptr;
+}
+
+bool
+list_clear (List* list)
+{
+    if (list == NULL)
+    {
+        return false;
+    }
+
+    list->size = 0;
+
+    return true;
+}
+
 bool
 slice_create (Slice* slice, size_t start, size_t end, size_t stride = 1)
 {
@@ -734,4 +860,101 @@ slice_create (Arena* arena, size_t start, size_t end, size_t stride = 1)
     }
 
     return slice;
+}
+
+Queue*
+queue_create (Arena* arena, size_t capacity, size_t item_size, size_t item_alignment)
+{
+    /*
+     * Allocate the queue struct.
+     */
+    Queue* queue = arena_allocate_type (arena, Queue);
+    if (queue == NULL)
+    {
+        return NULL;
+    }
+
+    /*
+     * Allocate the array used by the queue.
+     */
+    queue->array = array_create (arena, capacity, item_size, item_alignment);
+    if (queue->array == NULL)
+    {
+        return NULL;
+    }
+
+    queue->size = 0;
+    queue->front_index = 0;
+    queue->back_index = 0;
+    return queue;
+}
+
+void*
+queue_append (Queue* queue, void* item)
+{
+    if (queue == NULL)
+    {
+        return NULL;
+    }
+    if (item == NULL)
+    {
+        return NULL;
+    }
+
+    if (queue->size == queue->array->size)
+    {
+        printf ("queue_size\n");
+        return NULL;
+    }
+
+    void* appended_item = array_set (queue->array, queue->back_index, item);
+    if (appended_item == NULL)
+    {
+        return NULL;
+    }
+
+    queue->size++;
+    queue->back_index = (queue->back_index + 1) % queue->array->size;
+
+    return appended_item;
+}
+
+void*
+queue_pop (Queue* queue)
+{
+    if (queue == NULL)
+    {
+        return NULL;
+    }
+
+    if (queue->size == 0)
+    {
+        return NULL;
+    }
+
+    void* item_ptr = array_get (queue->array, queue->front_index);
+
+    if (item_ptr == NULL)
+    {
+        return NULL;
+    }
+    queue->front_index = (queue->front_index + 1) % queue->array->size;
+    queue->size = queue->size - 1;
+
+    return item_ptr;
+}
+
+bool
+queue_clear (Queue* queue)
+{
+    if (queue == NULL)
+    {
+        return false;
+    }
+
+    queue->size = 0;
+    queue->front_index = 0;
+    queue->back_index = 0;
+
+    return true;
 }

@@ -111,6 +111,32 @@ typedef struct
 } List;
 
 /**
+ * A safe queue of elements with bounds checking.
+ */
+typedef struct
+{
+    /**
+     * The array used to store elements in the queue
+     */
+    Array* array;
+
+    /**
+     * The current number of elements in the array.
+     */
+    size_t size;
+
+    /**
+     * The index of the front of the queue (the element that is popped)
+     */
+    size_t front_index;
+
+    /**
+     * The index of the end of the queue (where elements are appended)
+     */
+    size_t back_index;
+} Queue;
+
+/**
  * Performs all allocation to create an arena of the given capacity.
  *
  * @param[in] capacity
@@ -193,11 +219,12 @@ constexpr int MAX_STRING_SIZE = 1028 * 1028;
  * Creates a string using an arena for memory allocation.
  *
  * @param[in] arena The Arena you want to use for memory allocation.
- * @param[in] text The standard c_str containing the text of the string.
+ * @param[in] text The standard c_str (or character) containing the text of the string.
  *
  * @return pointer The pointer to the string or NULL if there is an issue with string creation.
  */
 const String* string_create (Arena* arena, const char* text);
+const String* string_create (Arena* arena, const char text);
 
 /**
  * Converts a string to a C string (adding a null terminator).
@@ -305,6 +332,17 @@ const String* string_strip (Arena* arena, const String* string);
 bool string_to_int (int* val, const String* string);
 
 /**
+ * Returns a copy of the string with the given character removed from the string
+ *
+ * @param[in] arena The arena used for memory management.
+ * @param[in] string The string to remove a character from.
+ * @param[in] char_to_remove The character to be remove from the string.
+ *
+ * @return The string without the given character
+ */
+const String* string_remove_char (Arena* arena, const String* string, const char char_to_remove);
+
+/**
  * Creates an array of size elements, where each element has a size of item_size and an
  * alignment of item_alignment.
  *
@@ -401,4 +439,72 @@ void* list_append (List* list, void* item);
  * @return A pointer to the element in the list, or NULL if bounds checks fail.
  */
 void* list_set (List* list, int index, void* item);
+
+/**
+ * Removes the last element from the end of the list.
+ *
+ * @param[in] list The list to get the item from.
+ *
+ * @return A pointer to the last element in the list, or NULL if the list is empty (or another
+ * failure occurs).
+ */
+void* list_pop (List* list);
+
+/**
+ * Empty the given list.
+ *
+ * @param[in] list The list to clear.
+ *
+ * @return Whether clearing succeeded
+ */
+bool list_clear (List* list);
+
+/**
+ * Creates an empty queue with at most capacity elements, where each element has a size of item_size
+ * and an alignment of item_alignment.
+ *
+ * @param[in] arena The arena you want to use for memory management.
+ * @param[in] capacity The maximum number of elements in the queue.
+ * @param[in] item_size The sizeof each element in the queue.
+ * @param[in] item_alignment The alignof each element in the queue.
+ *
+ * @return A pointer to the queue or NULL if allocation fails.
+ */
+Queue* queue_create (Arena* arena, size_t capacity, size_t item_size, size_t item_alignment);
+
+#define queue_create_type(arena, capacity, type)                                                   \
+    queue_create (arena, capacity, sizeof (type), alignof (type));
+
+/**
+ * Puts an element at the end of the queue.
+ *
+ * NOTE: We assume the type of the item is the same as the rest of the queue.  If you violate this
+ * assumption, you take your life into your own hands.  BEWARE.
+ *
+ * @param[in] queue The queue to put the item in.
+ * @param[in] item A pointer to the item you wish to append to the queue.
+ *
+ * @return A pointer to the element in the queue, or NULL if bounds checks fail.
+ */
+void* queue_append (Queue* queue, void* item);
+
+/**
+ * Removes the last element from the end of the queue.
+ *
+ * @param[in] queue The queue to get the item from.
+ *
+ * @return A pointer to the first element in the queue, or NULL if the queue is empty (or another
+ * failure occurs).
+ */
+void* queue_pop (Queue* queue);
+
+/**
+ * Empty the given queue.
+ *
+ * @param[in] queue The queue to clear.
+ *
+ * @return Whether clearing succeeded
+ */
+bool queue_clear (Queue* queue);
+
 #endif /* CAMSIM_UTILS_H */
